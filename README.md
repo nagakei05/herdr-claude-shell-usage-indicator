@@ -82,7 +82,7 @@ The obvious version, set on `PreToolUse` and clear on `PostToolUse`, goes wrong 
 | `SessionStart` | Reports again, dropping markers of Claude processes that no longer exist. |
 | `SessionEnd` | Removes the session's foreground markers. |
 
-When a call goes to the background, `PostToolUse` carries its `backgroundTaskId`. The script uses `lsof` to find the child process of Claude Code that writes the task's `…/tasks/<id>.output` file. No hook fires when that shell exits, so a small detached loop waits for the process and reports again once it's gone.
+When a call goes to the background, `PostToolUse` carries its `backgroundTaskId`. The script uses `lsof` to find the child process of Claude Code that holds the task's `…/tasks/<id>.output` file. A background agent runs in a Claude Code process of its own (`claude bg-spare`), and its shells are found the same way. No hook fires when that shell exits, so a small detached loop waits for the process and reports again once it's gone.
 
 Markers record which agent made the call, so a subagent's cleanup never clears the main agent's running command. A lock around counting and reporting keeps parallel hooks from ending on a stale value.
 

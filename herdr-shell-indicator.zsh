@@ -35,21 +35,24 @@ dir=${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}
 dir=${dir%/}/herdr-claude-shell-$UID/${HERDR_SOCKET_PATH//[^A-Za-z0-9_-]/_}/${HERDR_PANE_ID//[^A-Za-z0-9_-]/_}
 
 # The Claude Code process that ran this hook, so markers of a crashed session can be dropped.
+# A background agent runs in a process of its own, which names itself "claude bg-spare".
 claude_pid() {
   local pid=$PPID line i
   for i in 1 2 3; do
     line=$(ps -o ppid=,comm= -p $pid 2>/dev/null) || break
-    [[ $line == *[[:space:]/](claude|node) ]] && { print -r -- $pid; return }
+    [[ $line == *[[:space:]/](claude|node)(|[[:space:]]bg-spare) ]] && { print -r -- $pid; return }
     pid=${${=line}[1]}
   done
   print 0
 }
 
-# The shell of background task $1: the child of Claude Code writing the task's output file.
+# The shell of background task $1: the child of Claude Code holding the task's output file.
+# Any fd, not just 1: a command ending in "> log" points the shell's own stdout at the log,
+# while fd 2 and zsh's saved copy of the old stdout still hold the output file.
 task_pid() {
   local claude=$(claude_pid) kids line pid=0
   (( claude )) && kids=(${(f)"$(pgrep -P $claude)"}) && (( $#kids )) || { print 0; return }
-  for line in ${(f)"$(lsof -a -p ${(j:,:)kids} -d 1 -Fpn 2>/dev/null)"}; do
+  for line in ${(f)"$(lsof -a -p ${(j:,:)kids} -Fpn 2>/dev/null)"}; do
     case $line in
       (p*) pid=${line#p} ;;
       (n*/tasks/$1.output) print -r -- $pid; return ;;
